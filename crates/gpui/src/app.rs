@@ -1682,7 +1682,11 @@ impl App {
         })
     }
 
-    fn open_window_sync<V: 'static + Render>(
+    /// Opens a new window and draws it once before returning its handle.
+    ///
+    /// It must not run while another window's update is on the stack that the platform may
+    /// re-enter. [`App::open_window`] queues the same work to run once the current update ends.
+    pub fn open_window_sync<V: 'static + Render>(
         &mut self,
         options: crate::WindowOptions,
         build_root_view: impl FnOnce(&mut Window, &mut App) -> Entity<V>,

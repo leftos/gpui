@@ -10200,6 +10200,16 @@ mod tests {
     }
 
     #[gpui::test]
+    fn test_open_window_sync_opens_before_the_update_ends(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            let window = cx
+                .open_window_sync(WindowOptions::default(), |_, cx| cx.new(|_| EmptyView))
+                .expect("the window opens during the update");
+            assert_eq!(cx.windows(), vec![window.into()]);
+        });
+    }
+
+    #[gpui::test]
     async fn test_async_app_open_window(cx: &mut TestAppContext) {
         let async_app = cx.update(|cx| cx.to_async());
         let task = async_app.open_window(WindowOptions::default(), |_, cx| cx.new(|_| EmptyView));
