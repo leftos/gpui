@@ -6,6 +6,7 @@
 //! text input, safe-area and keyboard insets, and raw touch delivery.
 
 pub mod ios;
+mod pinch;
 
 pub use ios::{IosPlatform, current_platform, register_delegate_classes};
 
