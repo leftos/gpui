@@ -6763,6 +6763,17 @@ impl Window {
         }
     }
 
+    /// Dispatches a tap as the touch recogniser does: a press and a release
+    /// through the mouse listeners at the release's position, leaving the input
+    /// modality as it was, so a replayed tap after a touch keeps hover hidden.
+    pub fn dispatch_tap(&mut self, down: crate::MouseDownEvent, up: MouseUpEvent, cx: &mut App) {
+        self.mouse_position = up.position;
+        cx.propagate();
+        self.dispatch_mouse_event(&down, cx);
+        cx.propagate();
+        self.dispatch_mouse_event(&up, cx);
+    }
+
     fn dispatch_recognized_touch_gesture(&mut self, gesture: RecognizedTouchGesture, cx: &mut App) {
         match gesture {
             RecognizedTouchGesture::Scroll(scroll_wheel) => {
@@ -6771,11 +6782,7 @@ impl Window {
                 self.dispatch_mouse_event(&scroll_wheel, cx);
             }
             RecognizedTouchGesture::Tap { down, up } => {
-                self.mouse_position = up.position;
-                cx.propagate();
-                self.dispatch_mouse_event(&down, cx);
-                cx.propagate();
-                self.dispatch_mouse_event(&up, cx);
+                self.dispatch_tap(down, up, cx);
             }
             RecognizedTouchGesture::TouchDrag(touch_drag) => {
                 self.mouse_position = touch_drag.start_position;
