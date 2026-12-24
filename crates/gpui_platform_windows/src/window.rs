@@ -2529,9 +2529,10 @@ fn set_non_rude_hwnd(hwnd: HWND, non_rude: bool) {
     }
 }
 
-/// Whether the window's contents can reach the screen: it's shown, not
-/// minimized, and not cloaked by DWM, which hides windows on other virtual
-/// desktops without changing their visible state.
+/// Whether the window draws: it's shown, not minimized, and not cloaked by the
+/// shell, which hides windows on other virtual desktops without changing their
+/// visible state. A window the application cloaked itself keeps drawing, since
+/// its pixels can still be captured.
 fn is_window_presentable(hwnd: HWND) -> bool {
     is_shown_and_not_minimized(hwnd) && !is_cloaked(hwnd)
 }
@@ -2541,11 +2542,17 @@ fn is_shown_and_not_minimized(hwnd: HWND) -> bool {
     unsafe { IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() }
 }
 
+/// Whether anything but the application itself cloaked the window.
 fn is_cloaked(hwnd: HWND) -> bool {
-    window_cloaked(hwnd).unwrap_or(false)
+    cloak_reasons(hwnd).is_some_and(|reasons| reasons & !DWM_CLOAKED_APP != 0)
 }
 
 fn window_cloaked(hwnd: HWND) -> Option<bool> {
+    cloak_reasons(hwnd).map(|reasons| reasons != 0)
+}
+
+/// The `DWM_CLOAKED_*` flags that say who cloaked the window.
+fn cloak_reasons(hwnd: HWND) -> Option<u32> {
     let mut cloaked = 0u32;
     // SAFETY: DWMWA_CLOAKED writes a DWORD into the supplied buffer.
     unsafe {
@@ -2557,7 +2564,7 @@ fn window_cloaked(hwnd: HWND) -> Option<bool> {
         )
     }
     .ok()
-    .map(|()| cloaked != 0)
+    .map(|()| cloaked)
 }
 
 #[cfg(test)]
@@ -5153,6 +5160,43 @@ mod tests {
                 .unwrap()
             },
         )
+    }
+
+    #[test]
+    fn a_window_the_application_cloaked_keeps_drawing() -> anyhow::Result<()> {
+        use windows::{
+            Win32::{
+                Graphics::Dwm::{DWM_CLOAKED_APP, DWMWA_CLOAK, DwmSetWindowAttribute},
+                UI::WindowsAndMessaging::{SW_SHOWNOACTIVATE, ShowWindow},
+            },
+            core::BOOL,
+        };
+
+        let (reasons, presentable) = inspect_window(
+            gpui::WindowBounds::Windowed,
+            None,
+            async move |_, hwnd, _| {
+                let cloak = BOOL::from(true);
+                // SAFETY: The window is live, and the attribute reads one BOOL.
+                unsafe {
+                    DwmSetWindowAttribute(
+                        hwnd,
+                        DWMWA_CLOAK,
+                        (&raw const cloak).cast(),
+                        std::mem::size_of::<BOOL>() as u32,
+                    )
+                    .unwrap();
+                    let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                }
+                (
+                    super::cloak_reasons(hwnd),
+                    super::is_window_presentable(hwnd),
+                )
+            },
+        )?;
+        assert_eq!(reasons, Some(DWM_CLOAKED_APP));
+        assert!(presentable);
+        Ok(())
     }
 
     fn inspect_window<T: 'static>(
