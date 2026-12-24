@@ -3,12 +3,13 @@
 use super::{TestWindow, TestWindowState};
 use crate::{
     Bounds, Decorations, DisplayId, FileDropEvent, Pixels, PlatformInput, PlatformWindow as _,
-    Point, RequestFrameOptions, WindowVisibility, platform::test::TestDisplay,
+    Point, RequestFrameOptions, TextInputStateChange, WindowVisibility,
+    platform::test::TestDisplay,
 };
 #[cfg(test)]
 use crate::{
-    KeyDownEvent, NativeViewId, TextInputConfiguration, TextInputStateChange, WindowAppearance,
-    WindowControlArea, WindowInsets,
+    KeyDownEvent, NativeViewId, TextInputConfiguration, WindowAppearance, WindowControlArea,
+    WindowInsets,
 };
 use std::{path::PathBuf, rc::Rc};
 
@@ -74,6 +75,11 @@ impl TestWindow {
         let should_close = handler();
         self.on_should_close(handler);
         should_close
+    }
+
+    /// Every [`TextInputStateChange`] forwarded to this window, in order.
+    pub fn text_input_state_changes(&self) -> Vec<TextInputStateChange> {
+        self.0.lock().text_input_state_changes.clone()
     }
 
     /// Requests an immediate redraw and presentation even when no frame is scheduled.
@@ -263,10 +269,6 @@ impl TestWindow {
     /// Every [`TextInputConfiguration`] forwarded to this window, in order.
     pub(crate) fn text_input_configurations(&self) -> Vec<TextInputConfiguration> {
         self.0.lock().text_input_configurations.clone()
-    }
-
-    pub(crate) fn text_input_state_changes(&self) -> Vec<TextInputStateChange> {
-        self.0.lock().text_input_state_changes.clone()
     }
 
     /// How many native views are attached to the window.
