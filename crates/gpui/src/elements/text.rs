@@ -750,14 +750,34 @@ impl TextMeasure {
             if let Some(max_lines) = text_style.line_clamp
                 && let Some(wrap_width) = wrap_width
             {
-                line_wrapper.truncate_wrapped_line(
-                    text.clone(),
-                    wrap_width,
-                    max_lines,
-                    &truncation_affix,
-                    &runs,
-                    truncate_from,
-                )
+                // As below, the truncation decision sums per-character advances,
+                // which kerning makes wider than the text: keep text whose shaped
+                // rows fit.
+                let max_rows = if truncate_from == TruncateFrom::Middle {
+                    1
+                } else {
+                    max_lines
+                };
+                let fits = window
+                    .text_system()
+                    .shape_text(text.clone(), font_size, &runs, Some(wrap_width), None)
+                    .log_err()
+                    .is_some_and(|lines| {
+                        lines.iter().map(|line| line.row_count()).sum::<usize>() <= max_rows
+                            && lines.iter().all(|line| line.content_width() <= wrap_width)
+                    });
+                if fits {
+                    (text.clone(), Cow::Borrowed(runs.as_slice()))
+                } else {
+                    line_wrapper.truncate_wrapped_line(
+                        text.clone(),
+                        wrap_width,
+                        max_lines,
+                        &truncation_affix,
+                        &runs,
+                        truncate_from,
+                    )
+                }
             } else if let Some(unclipped) = window
                 .text_system()
                 .shape_text(text.clone(), font_size, &runs, None, None)
